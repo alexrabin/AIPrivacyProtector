@@ -1,0 +1,50 @@
+services:
+  # Ollama service for local LLM
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # Next.js application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aitncprotector-app
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=file:/app/data/dev.db
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=llama3.2
+      - NODE_ENV=production
+    volumes:
+      - sqlite_data:/app/data
+    networks:
+      - app-network
+    depends_on:
+      ollama:
+        condition: service_started
+    restart: unless-stopped
+    command: sh -c "bunx prisma migrate deploy && bun server.js"
+
+volumes:
+  ollama_data:
+    driver: local
+  sqlite_data:
+    driver: local
+
+networks:
+  app-network:
+    driver: bridge

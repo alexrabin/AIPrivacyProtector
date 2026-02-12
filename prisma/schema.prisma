@@ -1,0 +1,100 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  engineType = "client"
+  runtime = "bun"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model UserChoice {
+  id        String   @id @default(cuid())
+  userId    String?  // Optional: for tracking specific users
+  category  String   // Category of the choice (e.g., "terms", "privacy", "preferences")
+  choice    String   // The actual choice made
+  value     String?  // Optional: additional value/data
+  metadata  String?  // Optional: JSON string for additional metadata
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([category])
+}
+
+model Settings {
+  id          String   @id @default(cuid())
+  userId      String   @unique // For single-user, always "default"
+  modelName   String   @default("llama3.2") // Selected Ollama model
+  autoUpdate  Boolean  @default(false) // Auto-update models
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum DocumentType {
+  PRIVACY_POLICY
+  TERMS_AND_CONDITIONS
+  UNKNOWN
+}
+
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum JobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  PARTIAL
+}
+
+model Document {
+  id              String         @id @default(cuid())
+  userId          String?        // Optional: for tracking specific users
+  url             String
+  documentType    DocumentType   @default(UNKNOWN)
+  status          DocumentStatus @default(PENDING)
+  progress        Int            @default(0)  // Progress percentage 0-100
+  title           String?
+  fetchedContent  String?        // Raw text content from URL
+  analysisResult  String?        // JSON string of analysis results
+  error           String?        // Error message if failed
+  retryCount      Int            @default(0)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  
+  // Relations
+  job             AnalysisJob?   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  jobId           String?
+
+  @@index([userId])
+  @@index([status])
+  @@index([jobId])
+}
+
+model AnalysisJob {
+  id                  String    @id @default(cuid())
+  userId              String?   // Optional: for tracking specific users
+  status              JobStatus @default(PENDING)
+  totalDocuments      Int       @default(0)
+  completedDocuments  Int       @default(0)
+  failedDocuments     Int       @default(0)
+  createdAt           DateTime  @default(now())
+  completedAt         DateTime?
+  updatedAt           DateTime  @updatedAt
+  
+  // Relations
+  documents           Document[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
